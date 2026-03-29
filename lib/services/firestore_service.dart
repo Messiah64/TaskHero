@@ -1,7 +1,15 @@
+import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import '../config/api_keys.dart';
 import '../models/user_profile.dart';
 import '../models/task_model.dart';
+
+void _log(String message) {
+  if (kDebugMode) print(message);
+}
 
 class FirestoreService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -14,18 +22,18 @@ class FirestoreService {
 
   /// Create or update user profile when they first sign in
   Future<void> createOrUpdateUserProfile(User firebaseUser) async {
-    print('[Firestore] createOrUpdateUserProfile called for uid: ${firebaseUser.uid}');
+    _log('[Firestore] createOrUpdateUserProfile called for uid: ${firebaseUser.uid}');
     
     try {
       final userDoc = _firestore.collection('users').doc(firebaseUser.uid);
       
-      print('[Firestore] Checking if user document exists...');
+      _log('[Firestore] Checking if user document exists...');
       final docSnapshot = await userDoc.get();
-      print('[Firestore] Document exists: ${docSnapshot.exists}');
+      _log('[Firestore] Document exists: ${docSnapshot.exists}');
 
       if (!docSnapshot.exists) {
         // New user - create profile
-        print('[Firestore] Creating new user profile...');
+        _log('[Firestore] Creating new user profile...');
         final newProfile = UserProfile(
           uid: firebaseUser.uid,
           email: firebaseUser.email ?? '',
@@ -36,13 +44,13 @@ class FirestoreService {
         );
         
         final profileData = newProfile.toFirestore();
-        print('[Firestore] Profile data to write: $profileData');
+        _log('[Firestore] Profile data to write: $profileData');
         
         await userDoc.set(profileData);
-        print('[Firestore] ✅ Successfully created new user profile for ${firebaseUser.email}');
+        _log('[Firestore] ✅ Successfully created new user profile for ${firebaseUser.email}');
       } else {
         // Existing user - update last active
-        print('[Firestore] Updating existing user last active...');
+        _log('[Firestore] Updating existing user last active...');
 
         // Check if we need to reset thisMonthEarned (new month)
         final existingData = docSnapshot.data() as Map<String, dynamic>?;
@@ -55,16 +63,16 @@ class FirestoreService {
           if (lastDate.month != now.month || lastDate.year != now.year) {
             // New month — reset monthly earnings
             updates['thisMonthEarned'] = 0.0;
-            print('[Firestore] New month detected — resetting thisMonthEarned');
+            _log('[Firestore] New month detected — resetting thisMonthEarned');
           }
         }
 
         await userDoc.update(updates);
-        print('[Firestore] ✅ Updated last active for ${firebaseUser.email}');
+        _log('[Firestore] ✅ Updated last active for ${firebaseUser.email}');
       }
     } catch (e, stackTrace) {
-      print('[Firestore] ❌ Error in createOrUpdateUserProfile: $e');
-      print('[Firestore] Stack trace: $stackTrace');
+      _log('[Firestore] ❌ Error in createOrUpdateUserProfile: $e');
+      _log('[Firestore] Stack trace: $stackTrace');
       rethrow;
     }
   }
@@ -79,7 +87,7 @@ class FirestoreService {
       if (!doc.exists) return null;
       return UserProfile.fromFirestore(doc);
     } catch (e) {
-      print('[Firestore] Error getting user profile: $e');
+      _log('[Firestore] Error getting user profile: $e');
       return null;
     }
   }
@@ -94,7 +102,7 @@ class FirestoreService {
         .snapshots()
         .map((doc) => doc.exists ? UserProfile.fromFirestore(doc) : null)
         .handleError((e) {
-          print('[Firestore] Error in user profile stream: $e');
+          _log('[Firestore] Error in user profile stream: $e');
           return null; // Return null on error so UI can handle it gracefully
         });
   }
@@ -105,7 +113,7 @@ class FirestoreService {
     try {
       await _firestore.collection('users').doc(currentUserId).update(updates);
     } catch (e) {
-      print('[Firestore] Error updating profile: $e');
+      _log('[Firestore] Error updating profile: $e');
     }
   }
 
@@ -165,10 +173,10 @@ class FirestoreService {
         'tasksPosted': FieldValue.increment(1),
       });
 
-      print('[Firestore] Created new task: ${docRef.id}');
+      _log('[Firestore] Created new task: ${docRef.id}');
       return docRef.id;
     } catch (e) {
-      print('[Firestore] Error creating task: $e');
+      _log('[Firestore] Error creating task: $e');
       rethrow;
     }
   }
@@ -184,7 +192,7 @@ class FirestoreService {
             .map((doc) => _taskFromFirestore(doc))
             .toList())
         .handleError((e) {
-          print('[Firestore] Error in open tasks stream: $e');
+          _log('[Firestore] Error in open tasks stream: $e');
           return <HeroTask>[]; // Return empty list on error
         });
   }
@@ -197,7 +205,7 @@ class FirestoreService {
         .snapshots()
         .map((doc) => doc.exists ? _taskFromFirestore(doc) : null)
         .handleError((e) {
-          print('[Firestore] Error in task stream: $e');
+          _log('[Firestore] Error in task stream: $e');
           return null;
         });
   }
@@ -212,7 +220,7 @@ class FirestoreService {
             .map((doc) => _taskFromFirestore(doc))
             .toList())
         .handleError((e) {
-          print('[Firestore] Error in all tasks stream: $e');
+          _log('[Firestore] Error in all tasks stream: $e');
           return <HeroTask>[];
         });
   }
@@ -230,7 +238,7 @@ class FirestoreService {
             .map((doc) => _taskFromFirestore(doc))
             .toList())
         .handleError((e) {
-          print('[Firestore] Error in posted tasks stream: $e');
+          _log('[Firestore] Error in posted tasks stream: $e');
           return <HeroTask>[];
         });
   }
@@ -248,7 +256,7 @@ class FirestoreService {
             .map((doc) => _taskFromFirestore(doc))
             .toList())
         .handleError((e) {
-          print('[Firestore] Error in accepted tasks stream: $e');
+          _log('[Firestore] Error in accepted tasks stream: $e');
           return <HeroTask>[];
         });
   }
@@ -261,7 +269,7 @@ class FirestoreService {
       final now = DateTime.now();
       final sevenDaysAgo = now.subtract(const Duration(days: 7));
       
-      print('[Firestore] Fetching completed tasks for activity chart...');
+      _log('[Firestore] Fetching completed tasks for activity chart...');
       
       // Simplify query: Fetch ALL completed tasks for user, filter locally.
       // This avoids "Int64 accessor" errors with Timestamp queries on web.
@@ -271,14 +279,14 @@ class FirestoreService {
           .where('status', isEqualTo: 'completed')
           .get();
 
-      print('[Firestore] Found ${query.docs.length} completed tasks. Filtering...');
+      _log('[Firestore] Found ${query.docs.length} completed tasks. Filtering...');
       
       final tasks = query.docs
           .map((doc) {
             try {
               return _taskFromFirestore(doc);
             } catch (e) {
-              print('[Firestore] Error mapping task ${doc.id}: $e');
+              _log('[Firestore] Error mapping task ${doc.id}: $e');
               return null;
             }
           })
@@ -286,7 +294,7 @@ class FirestoreService {
           .where((t) => t.completedAt != null && t.completedAt!.isAfter(sevenDaysAgo))
           .toList();
       
-      print('[Firestore] Filtered to ${tasks.length} tasks in last 7 days.');
+      _log('[Firestore] Filtered to ${tasks.length} tasks in last 7 days.');
 
       // Group by day of week (Mon, Tue, etc.)
       // ... (rest of the processing logic remains the same)
@@ -324,8 +332,8 @@ class FirestoreService {
       
       return result;
     } catch (e, stack) {
-      print('[Firestore] Error fetching weekly tasks: $e');
-      print('[Firestore] Stack trace: $stack');
+      _log('[Firestore] Error fetching weekly tasks: $e');
+      _log('[Firestore] Stack trace: $stack');
       return []; // Return empty list on error
     }
   }
@@ -359,14 +367,14 @@ class FirestoreService {
       });
     });
 
-    print('[Firestore] Task $taskId accepted by $currentUserId');
+    _log('[Firestore] Task $taskId accepted by $currentUserId');
   }
 
   /// Update task progress (pickedUp, delivered steps)
   Future<void> updateTaskProgress(String taskId, Map<String, dynamic> progress) async {
     if (currentUserId == null) throw Exception('User not logged in');
     await _firestore.collection('tasks').doc(taskId).update(progress);
-    print('[Firestore] Task $taskId progress updated: $progress');
+    _log('[Firestore] Task $taskId progress updated: $progress');
   }
 
   /// Cancel a task (only the poster can cancel an open task)
@@ -396,47 +404,30 @@ class FirestoreService {
       'tasksPosted': FieldValue.increment(-1),
     });
 
-    print('[Firestore] Task $taskId cancelled by poster $currentUserId');
+    _log('[Firestore] Task $taskId cancelled by poster $currentUserId');
   }
 
-  /// Complete a task
+  /// Complete a task (via server to prevent client-side earnings manipulation)
   Future<void> completeTask(String taskId) async {
     if (currentUserId == null) throw Exception('User not logged in');
 
-    final taskDoc = await _firestore.collection('tasks').doc(taskId).get();
-    final taskData = taskDoc.data();
-    if (taskData == null) throw Exception('Task not found');
+    final user = _auth.currentUser;
+    if (user == null) throw Exception('User not logged in');
 
-    // Verify the current user is involved in this task (either hero or poster)
-    final heroId = taskData['heroId'];
-    final posterId = taskData['posterId'];
-    if (heroId == null) throw Exception('No hero assigned to this task');
+    final token = await user.getIdToken();
+    final resp = await http.post(
+      Uri.parse('${ApiConfig.serverUrl}/api/tasks/complete'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode({'taskId': taskId}),
+    );
 
-    if (currentUserId != heroId && currentUserId != posterId) {
-      throw Exception('You are not authorized to complete this task');
+    if (resp.statusCode != 200) {
+      final error = jsonDecode(resp.body)['error'] ?? 'Failed to complete task';
+      throw Exception(error);
     }
-
-    if (taskData['status'] == TaskStatus.completed.name) {
-      throw Exception('This task is already completed');
-    }
-
-    final compensation = (taskData['compensation'] as num).toDouble();
-    final heroEarnings = compensation * 0.95; // 5% platform fee
-
-    // Update task status
-    await _firestore.collection('tasks').doc(taskId).update({
-      'status': TaskStatus.completed.name,
-      'completedAt': Timestamp.now(),
-    });
-
-    // Update hero's earnings and completed count (use heroId, not currentUserId)
-    await _firestore.collection('users').doc(heroId).update({
-      'totalEarned': FieldValue.increment(heroEarnings),
-      'thisMonthEarned': FieldValue.increment(heroEarnings),
-      'tasksCompleted': FieldValue.increment(1),
-    });
-
-    print('[Firestore] Task $taskId completed. Hero $heroId earned \$$heroEarnings');
   }
 
   /// Helper to convert Firestore doc to HeroTask

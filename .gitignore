@@ -48,6 +48,8 @@ app.*.map.json
 *-firebase-adminsdk-*.json
 *.env
 server/.env
+ios/Runner/GoogleService-Info.plist
+android/app/google-services.json
 
 # ─── API Keys & Secrets (real keys are gitignored) ──────
 lib/config/api_keys.dart
