@@ -1,56 +1,26 @@
-# Miscellaneous
-*.class
-*.log
-*.pyc
-*.swp
-.DS_Store
-.atom/
-.build/
-.buildlog/
-.history
-.svn/
-.swiftpm/
-migrate_working_dir/
+# Next.js
+.next/
+out/
+build/
 
-# IntelliJ related
-*.iml
-*.ipr
-*.iws
-.idea/
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
+# Env files
+.env
+.env.local
+.env.*.local
 
-# Flutter/Dart/Pub related
-**/doc/api/
-**/ios/Flutter/.last_build_id
-.dart_tool/
-.flutter-plugins-dependencies
-.pub-cache/
-.pub/
-/build/
-/coverage/
-
-# Symbolication related
-app.*.symbols
-
-# Obfuscation related
-app.*.map.json
-
-# Android Studio will place build artifacts here
-/android/app/debug
-/android/app/profile
-/android/app/release
-
-# Firebase credentials - NEVER commit these
+# Firebase
+.firebase/
 *-firebase-adminsdk-*.json
-*.env
-server/.env
 
-# ─── API Keys & Secrets (real keys are gitignored) ──────
-lib/config/api_keys.dart
-lib/firebase_options.dart
-# Agent settings
+# Misc
+.DS_Store
+*.log
+.idea/
+.vscode/
 .claude/
