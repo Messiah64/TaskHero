@@ -52,5 +52,15 @@ server/.env
 # ─── API Keys & Secrets (real keys are gitignored) ──────
 lib/config/api_keys.dart
 lib/firebase_options.dart
+
 # Agent settings
 .claude/
+
+# ─── Next.js web app ────────────────────────────────────
+node_modules/
+.next/
+out/
+.env.local
+.env*.local
+*.pem
+npm-debug.log*
